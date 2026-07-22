@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RiceVision AI - Rice Crop Health & Salt Stress Diagnostics</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="background-decor decor-1"></div>
+    <div class="background-decor decor-2"></div>
+
+    <div class="app-container">
+        <!-- Header with Language Selector -->
+        <header>
+            <div class="top-nav-bar">
+                <div class="logo">
+                    <i class="fa-solid fa-leaf-safety header-icon"></i>
+                    <span class="logo-text">RiceVision <span class="highlight">AI</span></span>
+                </div>
+                <div class="lang-selector-container">
+                    <i class="fa-solid fa-globe" style="color: var(--color-primary); margin-right: 6px;"></i>
+                    <select id="lang-select" class="lang-select">
+                        <option value="en">English</option>
+                        <option value="te">తెలుగు (Telugu)</option>
+                        <option value="ja">日本語 (Japanese)</option>
+                    </select>
+                </div>
+            </div>
+            <h1 id="ui-title">RiceVision AI - Plant Health Diagnostics</h1>
+            <p class="subtitle" id="ui-subtitle">Capture or upload a photo of your rice plant leaf to analyze plant health, detect salt stress, and get instant farmer guidance.</p>
+        </header>
+
+        <!-- Main Dashboard -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Panel: Upload and Process -->
+            <section class="card upload-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-cloud-arrow-up"></i> <span id="ui-upload-title">Capture or Upload Image</span></h2>
+                    <p id="ui-upload-subtitle">Take a photo directly with your camera or select an image file</p>
+                </div>
+                
+                <form id="upload-form" class="upload-form">
+                    <div id="drop-zone" class="drop-zone">
+                        <input type="file" id="file-input" name="image" accept="image/*" class="file-input">
+                        <input type="file" id="camera-file-input" accept="image/*" capture="environment" class="hidden">
+                        
+                        <div class="drop-zone-content">
+                            <i class="fa-solid fa-camera-rotate upload-icon"></i>
+                            <p class="drag-text" id="ui-drag-text">Drag and drop your leaf photo here</p>
+                            <span class="or-text" id="ui-or-text">or</span>
+                            <div class="action-buttons-group" style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
+                                <button type="button" class="btn btn-primary browse-btn" id="ui-browse-btn"><i class="fa-solid fa-folder-open"></i> Browse Files</button>
+                                <button type="button" class="btn btn-secondary camera-btn" id="ui-camera-btn" style="background: var(--color-secondary); color: white;"><i class="fa-solid fa-camera"></i> Take Photo</button>
+                            </div>
+                        </div>
+                        <img id="image-preview" src="#" alt="Image Preview" class="image-preview hidden">
+                    </div>
+                    
+                    <div class="form-actions hidden" id="form-actions">
+                        <button type="button" id="reset-btn" class="btn btn-secondary"><i class="fa-solid fa-trash"></i> <span id="ui-clear-btn">Clear</span></button>
+                        <button type="submit" id="submit-btn" class="btn btn-success"><i class="fa-solid fa-magnifying-glass"></i> <span id="ui-analyze-btn">Analyze Image</span></button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Panel: Diagnostics & Results -->
+            <section class="card results-card">
+                <!-- Idle State -->
+                <div id="idle-results" class="results-idle">
+                    <i class="fa-solid fa-seedling idle-icon animate-pulse"></i>
+                    <h3 id="ui-idle-title">Awaiting Leaf Image</h3>
+                    <p id="ui-idle-desc">Take a photo or upload an image and click "Analyze" to check plant condition and receive farmer advice.</p>
+                </div>
+
+                <!-- Processing State -->
+                <div id="loading-results" class="results-loading hidden">
+                    <div class="spinner-container">
+                        <div class="double-bounce1"></div>
+                        <div class="double-bounce2"></div>
+                    </div>
+                    <h3 id="ui-loading-title">Processing Diagnosis...</h3>
+                    
+                    <div class="step-progress">
+                        <div class="step-item" id="step-binary">
+                            <div class="step-bullet"><i class="fa-solid fa-circle-dot"></i></div>
+                            <div class="step-label" id="ui-step-1">Step 1: Checking if image is a rice leaf...</div>
+                        </div>
+                        <div class="step-item" id="step-multiclass">
+                            <div class="step-bullet"><i class="fa-solid fa-circle-dot"></i></div>
+                            <div class="step-label" id="ui-step-2">Step 2: Checking salt damage level...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Result Presentation State -->
+                <div id="active-results" class="results-active hidden">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-clipboard-check"></i> <span id="ui-report-header">Diagnostic Report</span></h2>
+                        <span id="diagnostic-timestamp" class="report-date"></span>
+                    </div>
+
+                    <!-- Validation / Binary Output -->
+                    <div class="validation-badge is-rice" id="rice-validation-badge">
+                        <i class="fa-solid fa-circle-check"></i> <span id="ui-verified-text">Verified Rice Leaf</span>
+                    </div>
+
+                    <!-- Health Status Banner -->
+                    <div class="grade-banner" id="grade-banner">
+                        <div class="grade-badge" id="grade-badge">Status</div>
+                        <div class="grade-title-container">
+                            <h3 id="grade-title">Healthy Leaf</h3>
+                            <p id="grade-condition" class="grade-condition">Normal growth</p>
+                        </div>
+                    </div>
+
+                    <!-- Stress Meter / Confidence Progress -->
+                    <div class="meter-section">
+                        <div class="meter-header">
+                            <span id="ui-confidence-label">Diagnosis Confidence</span>
+                            <span id="grade-conf" class="highlight">0%</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="grade-progress" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Crop Diagnostics Details -->
+                    <div class="info-blocks">
+                        <div class="info-block">
+                            <h4><i class="fa-solid fa-circle-info"></i> <span id="ui-analysis-label">Plant Condition Analysis</span></h4>
+                            <p id="grade-description">No details available.</p>
+                        </div>
+
+                        <div class="info-block recommendation-block">
+                            <h4><i class="fa-solid fa-tractor"></i> <span id="ui-recommendation-label">Farmer Advice & Actions</span></h4>
+                            <p id="grade-recommendation">No recommendations available.</p>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Probabilities -->
+                    <div class="probability-section">
+                        <h4 id="ui-distribution-label">Salt Damage Level Breakdown</h4>
+                        <div class="prob-grid" id="prob-grid">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Download Action Bar -->
+                    <div class="report-action-bar">
+                        <button type="button" id="download-report-btn" class="btn btn-primary">
+                            <i class="fa-solid fa-file-arrow-down"></i> <span id="ui-download-btn">Download Report for Future Use</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Error State -->
+                <div id="error-results" class="results-error hidden">
+                    <i class="fa-solid fa-circle-exclamation error-icon"></i>
+                    <h3 id="error-title">Image Validation Failed</h3>
+                    <p id="error-message">This image does not contain a recognizable rice seedling leaf. Please ensure the seedling leaf is well-lit and centered.</p>
+                    <button type="button" id="error-retry-btn" class="btn btn-primary"><i class="fa-solid fa-arrow-rotate-left"></i> <span id="ui-retry-btn">Try Another Image</span></button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Practical Farmer Field Care & Salinity Management Section -->
+        <section class="card farmer-guide-card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-seedling"></i> <span id="guide-section-title">Farmer Field Care & Salinity Management Guide</span></h2>
+                <p id="guide-section-subtitle">Practical steps to protect your rice yield from salt damage</p>
+            </div>
+            
+            <div class="farmer-guide-grid">
+                <div class="guide-box">
+                    <div class="guide-icon"><i class="fa-solid fa-water"></i></div>
+                    <h4 id="guide-1-title">Field Water Flushing</h4>
+                    <p id="guide-1-desc">When salt levels build up, drain standing salty water from your field in the evening and refill with fresh canal or rainwater the next morning.</p>
+                </div>
+                <div class="guide-box">
+                    <div class="guide-icon"><i class="fa-solid fa-flask-vial"></i></div>
+                    <h4 id="guide-2-title">Soil & Fertilizer Care</h4>
+                    <p id="guide-2-desc">Apply organic compost and Zinc sulfate. Avoid applying excessive chemical urea (nitrogen) when plants are showing salt stress signs.</p>
+                </div>
+                <div class="guide-box">
+                    <div class="guide-icon"><i class="fa-solid fa-wheat-awn"></i></div>
+                    <h4 id="guide-3-title">Salt-Tolerant Seeds</h4>
+                    <p id="guide-3-desc">If your field has persistent salt water, plant proven salt-tolerant rice varieties such as CSR-30, Pokkali, or Saltol cultivars for high yields.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <p>&copy; 2026 RiceVision AI. Smart Agricultural Crop Health Diagnostic System.</p>
+        </footer>
+    </div>
+
+    <!-- Live Camera Webcam Modal -->
+    <div id="camera-modal" class="modal-backdrop hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-camera"></i> <span id="ui-modal-title">Take Photo with Camera</span></h3>
+                <button type="button" id="close-modal-btn" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <video id="webcam-video" autoplay playsinline style="width: 100%; max-height: 320px; border-radius: 12px; background: #000; object-fit: cover;"></video>
+                <canvas id="webcam-canvas" class="hidden"></canvas>
+            </div>
+            <div class="modal-footer" style="display: flex; gap: 12px; justify-content: center; margin-top: 15px;">
+                <button type="button" id="snap-btn" class="btn btn-success"><i class="fa-solid fa-circle-dot"></i> <span id="ui-snap-btn">Snap Photo</span></button>
+                <button type="button" id="cancel-camera-btn" class="btn btn-secondary"><span id="ui-cancel-btn">Cancel</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Multilingual Engine & Camera Logic -->
+    <script>
+        // Multilingual Dictionary
+        const UI_TEXT = {
+            en: {
+                title: "RiceVision AI - Plant Health Diagnostics",
+                subtitle: "Capture or upload a photo of your rice plant leaf to analyze plant health, detect salt stress, and get instant farmer guidance.",
+                uploadTitle: "Capture or Upload Image",
+                uploadSubtitle: "Take a photo directly with your camera or select an image file",
+                dragText: "Drag and drop your leaf photo here",
+                orText: "or",
+                browseBtn: "Browse Files",
+                cameraBtn: "Take Photo",
+                clearBtn: "Clear",
+                analyzeBtn: "Analyze Image",
+                idleTitle: "Awaiting Leaf Image",
+                idleDesc: "Take a photo or upload an image and click \"Analyze\" to check plant condition and receive farmer advice.",
+                loadingTitle: "Processing Diagnosis...",
+                step1: "Step 1: Checking if image is a rice leaf...",
+                step2: "Step 2: Checking salt damage level...",
+                reportHeader: "Diagnostic Report",
+                verifiedText: "Verified Rice Leaf",
+                confidenceLabel: "Diagnosis Confidence",
+                analysisLabel: "Plant Condition Analysis",
+                recommendationLabel: "Farmer Advice & Actions",
+                distributionLabel: "Salt Damage Level Breakdown",
+                downloadBtn: "Download Report for Future Use",
+                retryBtn: "Try Another Image",
+                modalTitle: "Take Photo with Camera",
+                snapBtn: "Snap Photo",
+                cancelBtn: "Cancel",
+                guideSectionTitle: "Farmer Field Care & Salinity Management Guide",
+                guideSectionSubtitle: "Practical steps to protect your rice yield from salt damage",
+                guide1Title: "Field Water Flushing",
+                guide1Desc: "When salt levels build up, drain standing salty water from your field in the evening and refill with fresh canal or rainwater the next morning.",
+                guide2Title: "Soil & Fertilizer Care",
+                guide2Desc: "Apply organic compost and Zinc sulfate. Avoid applying excessive chemical urea (nitrogen) when plants are showing salt stress signs.",
+                guide3Title: "Salt-Tolerant Seeds",
+                guide3Desc: "If your field has persistent salt water, plant proven salt-tolerant rice varieties such as CSR-30, Pokkali, or Saltol cultivars for high yields."
+            },
+            te: {
+                title: "రైస్‌విజన్ AI - పంట ఆరోగ్య నిర్ధారణ",
+                subtitle: "వరి ఆకు ఫోటోను తీయండి లేదా అప్‌లోడ్ చేసి, మొక్కల ఆరోగ్యం మరియు ఉప్పు తాకిడిని విశ్లేషించి రైతు సూచనలను పొందండి.",
+                uploadTitle: "ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి",
+                uploadSubtitle: "కెమెరాతో నేరుగా ఫోటో తీయండి లేదా గ్యాలరీ నుండి ఫోటోను ఎంచుకోండి",
+                dragText: "మీ ఆకు ఫోటోను ఇక్కడ లాగి వదలండి",
+                orText: "లేదా",
+                browseBtn: "ఫోటోను ఎంచుకోండి",
+                cameraBtn: "ఫోటో తీయండి 📷",
+                clearBtn: "చెరిపివేయి",
+                analyzeBtn: "ఫోటోను పరీక్షించండి",
+                idleTitle: "ఆకు ఫోటో కోసం వేచి చూస్తోంది",
+                idleDesc: "ఫోటోను తీసి లేదా అప్‌లోడ్ చేసి, ఉప్పు ప్రభావాన్ని పరీక్షించడానికి \"పరీక్షించండి\" బటన్ నొక్కండి.",
+                loadingTitle: "పరీక్ష జరుగుతోంది...",
+                step1: "దశ 1: ఇది వరి ఆకు అని నిర్ధారిస్తోంది...",
+                step2: "దశ 2: ఉప్పు నష్టం స్థాయిని లెక్కిస్తోంది...",
+                reportHeader: "పంట ఆరోగ్య నివేదిక",
+                verifiedText: "వరి ఆకుగా నిర్ధారించబడింది",
+                confidenceLabel: "పరీక్ష ఖచ్చితత్వం",
+                analysisLabel: "మొక్క ప్రస్తుత పరిస్థితి",
+                recommendationLabel: "రైతులకు సలహాలు మరియు చర్యలు",
+                distributionLabel: "ఉప్పు నష్టం విశ్లేషణ",
+                downloadBtn: "భవిష్యత్ అవసరాల కోసం రిపోర్ట్ డౌన్‌లోడ్ చేసుకోండి",
+                retryBtn: "మరొక ఫోటోను పరీక్షించండి",
+                modalTitle: "కెమెరాతో ఫోటో తీయండి",
+                snapBtn: "ఫోటో క్లిక్ చేయండి",
+                cancelBtn: "రద్దు చేయి",
+                guideSectionTitle: "పొలం సంరక్షణ మరియు ఉప్పు నివారణ సూచనలు",
+                guideSectionSubtitle: "ఉప్పు నష్టం నుండి పంట దిగుబడిని కాపాడుకోవడానికి ఉపయోగకరమైన చిట్కాలు",
+                guide1Title: "పొలంలో నీటిని మార్చడం",
+                guide1Desc: "ఉప్పు పెరిగినప్పుడు, సాయంత్రం పొలంలోని పాత నీటిని బయటకు పంపి, మరుసటి రోజు ఉదయం మంచి నీటిని నింపండి.",
+                guide2Title: "నేల మరియు ఎరువుల వాడకం",
+                guide2Desc: "సేంద్రీయ ఎరువులు మరియు జింక్ వాడండి. మొక్క ఉప్పు తాకిడిలో ఉన్నప్పుడు రసాయన యూరియాను ఎక్కువగా వేయకండి.",
+                guide3Title: "ఉప్పును తట్టుకునే విత్తనాలు",
+                guide3Desc: "మీ పొలంలో ఉప్పు నీరు ఎక్కువగా ఉంటే, మంచి దిగుబడి కోసం CSR-30 లేదా పొక్కాలి వంటి ఉప్పును తట్టుకునే వరి రకాలను వాడండి."
+            },
+            ja: {
+                title: "RiceVision AI - イネ診断システム",
+                subtitle: "RiceVision AIは、イネの画像を撮影またはアップロードすることで、植物の健康状態を分析します。塩害の有無を判定し、農家向けのアドバイスを提供します。",
+                uploadTitle: "画像を撮影またはアップロード",
+                uploadSubtitle: "カメラで直接撮影するか、画像ファイルを選択してください",
+                dragText: "ここに画像をドラッグ＆ドロップ",
+                orText: "または",
+                browseBtn: "ファイルを選択",
+                cameraBtn: "写真を撮影 📷",
+                clearBtn: "クリア",
+                analyzeBtn: "画像を診断する",
+                idleTitle: "葉の画像待ちです",
+                idleDesc: "写真を撮影またはアップロードし、「画像を診断する」をクリックしてください。",
+                loadingTitle: "診断処理中...",
+                step1: "ステップ1: イネの葉か確認中...",
+                step2: "ステップ2: 塩害の程度を分類中...",
+                reportHeader: "作物診断レポート",
+                verifiedText: "イネの葉を確認済み",
+                confidenceLabel: "診断信頼度",
+                analysisLabel: "作物の状態分析",
+                recommendationLabel: "農家向けのアドバイスと対策",
+                distributionLabel: "塩害レベルの確率分布",
+                downloadBtn: "レポートをダウンロードして保存",
+                retryBtn: "別の画像を診断",
+                modalTitle: "カメラで撮影",
+                snapBtn: "撮影する",
+                cancelBtn: "キャンセル",
+                guideSectionTitle: "農作業・塩害管理ガイド",
+                guideSectionSubtitle: "収穫量を守るための実践的な水管理と土壌対策",
+                guide1Title: "水のかけ流し・水換え",
+                guide1Desc: "塩分が溜まったら、夕方に水田の水を排水し、翌朝に用水や雨水などの新鮮な水を給水してください。",
+                guide2Title: "土壌と肥料の管理",
+                guide2Desc: "有機堆肥や硫酸亜鉛を施用します。塩害症状が出ている時は尿素の過剰施用を控えてください。",
+                guide3Title: "耐塩性品種の選定",
+                guide3Desc: "塩分が高い水田では、高収量を確保するために「CSR-30」や「Pokkali」などの耐塩性品種を選択してください。"
+            }
+        };
+
+        const GRADE_LABELS = {
+            "1": { en: "Healthy Leaf (No Salt)", te: "ఆరోగ్యకరమైన ఆకు (ఉప్పు లేదు)", ja: "健全な葉（塩害なし）" },
+            "3": { en: "Mild Salt Warning", te: "స్వల్ప ఉప్పు హెచ్చరిక", ja: "軽度の塩害（初期）" },
+            "5": { en: "Moderate Salt Stress", te: "మధ్యస్థ ఉప్పు తాకిడి", ja: "中程度の塩害（対策要）" },
+            "7": { en: "Severe Crop Danger", te: "తీవ్రమైన ఉప్పు నష్టం", ja: "重度の塩害（危険）" },
+            "9": { en: "Critical Damage (Dying)", te: "ప్రమాదకర ఉప్పు దాడి (చనిపోతున్నాయి)", ja: "致命的な塩害（枯死）" }
+        };
+
+        let currentLang = 'en';
+        let currentPredictionData = null;
+        let selectedImageFile = null;
+        let mediaStream = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const langSelect = document.getElementById('lang-select');
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('file-input');
+            const cameraFileInput = document.getElementById('camera-file-input');
+            const imagePreview = document.getElementById('image-preview');
+            const dropZoneContent = document.querySelector('.drop-zone-content');
+            const formActions = document.getElementById('form-actions');
+            const resetBtn = document.getElementById('reset-btn');
+            const uploadForm = document.getElementById('upload-form');
+            const browseBtn = document.getElementById('ui-browse-btn');
+            const cameraBtn = document.getElementById('ui-camera-btn');
+            const errorRetryBtn = document.getElementById('error-retry-btn');
+            const downloadReportBtn = document.getElementById('download-report-btn');
+
+            const cameraModal = document.getElementById('camera-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const cancelCameraBtn = document.getElementById('cancel-camera-btn');
+            const snapBtn = document.getElementById('snap-btn');
+            const webcamVideo = document.getElementById('webcam-video');
+            const webcamCanvas = document.getElementById('webcam-canvas');
+            
+            const idleResults = document.getElementById('idle-results');
+            const loadingResults = document.getElementById('loading-results');
+            const activeResults = document.getElementById('active-results');
+            const errorResults = document.getElementById('error-results');
+            
+            const stepBinary = document.getElementById('step-binary');
+            const stepMulticlass = document.getElementById('step-multiclass');
+            
+            const gradeBadge = document.getElementById('grade-badge');
+            const gradeTitle = document.getElementById('grade-title');
+            const gradeCondition = document.getElementById('grade-condition');
+            const gradeConf = document.getElementById('grade-conf');
+            const gradeProgress = document.getElementById('grade-progress');
+            const gradeDescription = document.getElementById('grade-description');
+            const gradeRecommendation = document.getElementById('grade-recommendation');
+            const gradeBanner = document.getElementById('grade-banner');
+            const probGrid = document.getElementById('prob-grid');
+            const diagnosticTimestamp = document.getElementById('diagnostic-timestamp');
+
+            // Language switcher
+            langSelect.addEventListener('change', function() {
+                currentLang = this.value;
+                updatePageLanguage();
+            });
+
+            function updatePageLanguage() {
+                const t = UI_TEXT[currentLang] || UI_TEXT.en;
+                document.getElementById('ui-title').textContent = t.title;
+                document.getElementById('ui-subtitle').textContent = t.subtitle;
+                document.getElementById('ui-upload-title').textContent = t.uploadTitle;
+                document.getElementById('ui-upload-subtitle').textContent = t.uploadSubtitle;
+                document.getElementById('ui-drag-text').textContent = t.dragText;
+                document.getElementById('ui-or-text').textContent = t.orText;
+                document.getElementById('ui-browse-btn').innerHTML = `<i class="fa-solid fa-folder-open"></i> ${t.browseBtn}`;
+                document.getElementById('ui-camera-btn').innerHTML = `<i class="fa-solid fa-camera"></i> ${t.cameraBtn}`;
+                document.getElementById('ui-clear-btn').textContent = t.clearBtn;
+                document.getElementById('ui-analyze-btn').textContent = t.analyzeBtn;
+                document.getElementById('ui-idle-title').textContent = t.idleTitle;
+                document.getElementById('ui-idle-desc').textContent = t.idleDesc;
+                document.getElementById('ui-loading-title').textContent = t.loadingTitle;
+                document.getElementById('ui-step-1').textContent = t.step1;
+                document.getElementById('ui-step-2').textContent = t.step2;
+                document.getElementById('ui-report-header').textContent = t.reportHeader;
+                document.getElementById('ui-verified-text').textContent = t.verifiedText;
+                document.getElementById('ui-confidence-label').textContent = t.confidenceLabel;
+                document.getElementById('ui-analysis-label').textContent = t.analysisLabel;
+                document.getElementById('ui-recommendation-label').textContent = t.recommendationLabel;
+                document.getElementById('ui-distribution-label').textContent = t.distributionLabel;
+                document.getElementById('ui-download-btn').textContent = t.downloadBtn;
+                document.getElementById('ui-retry-btn').textContent = t.retryBtn;
+                document.getElementById('ui-modal-title').textContent = t.modalTitle;
+                document.getElementById('ui-snap-btn').textContent = t.snapBtn;
+                document.getElementById('ui-cancel-btn').textContent = t.cancelBtn;
+                document.getElementById('guide-section-title').textContent = t.guideSectionTitle;
+                document.getElementById('guide-section-subtitle').textContent = t.guideSectionSubtitle;
+                document.getElementById('guide-1-title').textContent = t.guide1Title;
+                document.getElementById('guide-1-desc').textContent = t.guide1Desc;
+                document.getElementById('guide-2-title').textContent = t.guide2Title;
+                document.getElementById('guide-2-desc').textContent = t.guide2Desc;
+                document.getElementById('guide-3-title').textContent = t.guide3Title;
+                document.getElementById('guide-3-desc').textContent = t.guide3Desc;
+
+                if (currentPredictionData) {
+                    renderPredictionResults(currentPredictionData);
+                }
+            }
+
+            // File select & camera triggers
+            browseBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                fileInput.click();
+            });
+
+            cameraBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // Check if mobile device
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+                if (isMobile) {
+                    cameraFileInput.click();
+                } else {
+                    openWebcamModal();
+                }
+            });
+
+            cameraFileInput.addEventListener('change', (e) => {
+                if (cameraFileInput.files.length > 0) {
+                    handleFileSelect(cameraFileInput.files[0]);
+                }
+            });
+
+            dropZone.addEventListener('click', () => {
+                fileInput.click();
+            });
+            
+            // Drag & Drop
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add('highlight-drag');
+                }, false);
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('highlight-drag');
+                }, false);
+            });
+            
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if(files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                if(fileInput.files.length > 0) {
+                    handleFileSelect(fileInput.files[0]);
+                }
+            });
+            
+            function handleFileSelect(file) {
+                if(!file.type.startsWith('image/')) {
+                    alert('Please upload an image file.');
+                    return;
+                }
+                selectedImageFile = file;
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onloadend = function() {
+                    imagePreview.src = reader.result;
+                    imagePreview.classList.remove('hidden');
+                    dropZoneContent.classList.add('hidden');
+                    formActions.classList.remove('hidden');
+                }
+            }
+
+            // Webcam Modal Functions
+            function openWebcamModal() {
+                cameraModal.classList.remove('hidden');
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                    .then(stream => {
+                        mediaStream = stream;
+                        webcamVideo.srcObject = stream;
+                    })
+                    .catch(err => {
+                        alert("Unable to access camera: " + err.message);
+                        cameraModal.classList.add('hidden');
+                    });
+            }
+
+            function stopWebcam() {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                    mediaStream = null;
+                }
+                cameraModal.classList.add('hidden');
+            }
+
+            closeModalBtn.addEventListener('click', stopWebcam);
+            cancelCameraBtn.addEventListener('click', stopWebcam);
+
+            snapBtn.addEventListener('click', () => {
+                if (!webcamVideo.videoWidth) return;
+                webcamCanvas.width = webcamVideo.videoWidth;
+                webcamCanvas.height = webcamVideo.videoHeight;
+                const ctx = webcamCanvas.getContext('2d');
+                ctx.drawImage(webcamVideo, 0, 0, webcamCanvas.width, webcamCanvas.height);
+                
+                webcamCanvas.toBlob(blob => {
+                    const file = new File([blob], "captured_leaf.jpg", { type: "image/jpeg" });
+                    handleFileSelect(file);
+                    stopWebcam();
+                }, 'image/jpeg', 0.95);
+            });
+            
+            // Reset / Clear
+            resetBtn.addEventListener('click', clearForm);
+            errorRetryBtn.addEventListener('click', clearForm);
+            
+            function clearForm() {
+                fileInput.value = '';
+                cameraFileInput.value = '';
+                selectedImageFile = null;
+                imagePreview.src = '#';
+                imagePreview.classList.add('hidden');
+                dropZoneContent.classList.remove('hidden');
+                formActions.classList.add('hidden');
+                currentPredictionData = null;
+                
+                idleResults.classList.remove('hidden');
+                loadingResults.classList.add('hidden');
+                activeResults.classList.add('hidden');
+                errorResults.classList.add('hidden');
+            }
+            
+            // Download Report
+            downloadReportBtn.addEventListener('click', () => {
+                window.print();
+            });
+
+            // Submit form
+            uploadForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const file = selectedImageFile || fileInput.files[0] || cameraFileInput.files[0];
+                if (!file) return;
+                
+                idleResults.classList.add('hidden');
+                activeResults.classList.add('hidden');
+                errorResults.classList.add('hidden');
+                loadingResults.classList.remove('hidden');
+                
+                stepBinary.classList.add('active');
+                stepBinary.classList.remove('success');
+                stepMulticlass.classList.remove('active', 'success');
+                
+                const formData = new FormData();
+                formData.append('image', file);
+                
+                fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    if (response.status === 503) {
+                        throw new Error("Service initializing. Please try again in a moment.");
+                    }
+                    if (!response.ok) {
+                        return response.json().then(err => {
+                            throw new Error(err.error || "Server error.");
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if(!data.success) {
+                        throw new Error(data.error || "Diagnostic failed.");
+                    }
+                    
+                    stepBinary.classList.add('success');
+                    stepBinary.classList.remove('active');
+                    
+                    if(!data.is_rice) {
+                        setTimeout(() => {
+                            loadingResults.classList.add('hidden');
+                            errorResults.classList.remove('hidden');
+                            const errTitles = { en: "Not a Rice Seedling", te: "ఇది వరి ఆకు కాదు", ja: "イネの葉ではありません" };
+                            const errMsgs = { 
+                                en: "Validation Failed: This does not appear to be a rice seedling image. Please upload a clear photo of a rice seedling leaf.", 
+                                te: "పరీక్ష విఫలమైంది: ఇది వరి ఆకు ఫోటోలా లేదు. దయచేసి స్పష్టమైన వరి ఆకు ఫోటోను మాత్రమే అప్‌లోడ్ చేయండి.", 
+                                ja: "検証失敗: イネの苗の画像として認識されませんでした。鮮明なイネの葉の写真をアップロードしてください。" 
+                            };
+                            document.getElementById('error-title').textContent = errTitles[currentLang] || errTitles.en;
+                            document.getElementById('error-message').textContent = errMsgs[currentLang] || errMsgs.en;
+                        }, 600);
+                        return;
+                    }
+                    
+                    stepMulticlass.classList.add('active');
+                    
+                    setTimeout(() => {
+                        stepMulticlass.classList.add('success');
+                        stepMulticlass.classList.remove('active');
+                        
+                        loadingResults.classList.add('hidden');
+                        activeResults.classList.remove('hidden');
+                        
+                        currentPredictionData = data;
+                        renderPredictionResults(data);
+                    }, 800);
+                })
+                .catch(err => {
+                    loadingResults.classList.add('hidden');
+                    errorResults.classList.remove('hidden');
+                    document.getElementById('error-title').textContent = currentLang === 'te' ? "పరీక్షలో లోపం" : (currentLang === 'ja' ? "診断エラー" : "Diagnostic Error");
+                    document.getElementById('error-message').textContent = err.message || "An error occurred.";
+                });
+            });
+            
+            function renderPredictionResults(data) {
+                diagnosticTimestamp.textContent = new Date().toLocaleString(currentLang === 'ja' ? 'ja-JP' : (currentLang === 'te' ? 'te-IN' : 'en-US'));
+                
+                const details = data.details[currentLang] || data.details.en;
+                gradeBanner.className = `grade-banner ${data.details.status_class || 'tolerant'}`;
+                
+                gradeBadge.textContent = mapGradeBadgeText(data.grade);
+                gradeTitle.textContent = details.title;
+                gradeCondition.textContent = details.condition;
+                
+                const confidencePercent = (data.confidence_grade * 100).toFixed(1);
+                gradeConf.textContent = `${confidencePercent}%`;
+                gradeProgress.style.width = `${confidencePercent}%`;
+                
+                gradeDescription.textContent = details.description;
+                gradeRecommendation.textContent = details.recommendation;
+                
+                probGrid.innerHTML = '';
+                const grades = ["1", "3", "5", "7", "9"];
+                grades.forEach(g => {
+                    const val = data.probabilities[g] || 0;
+                    const percent = (val * 100).toFixed(1);
+                    const labelText = (GRADE_LABELS[g] && GRADE_LABELS[g][currentLang]) ? GRADE_LABELS[g][currentLang] : GRADE_LABELS[g].en;
+                    const probItem = document.createElement('div');
+                    probItem.className = 'prob-item';
+                    probItem.innerHTML = `
+                        <div class="prob-label">${labelText}</div>
+                        <div class="prob-bar-container">
+                            <div class="prob-bar-fill" style="width: ${percent}%"></div>
+                        </div>
+                        <div class="prob-val">${percent}%</div>
+                    `;
+                    probGrid.appendChild(probItem);
+                });
+            }
+
+            function mapGradeBadgeText(grade) {
+                const badgeMap = {
+                    en: {
+                        "1": "Healthy",
+                        "3": "Mild Warning",
+                        "5": "Moderate Action",
+                        "7": "Severe Danger",
+                        "9": "Critical Damage"
+                    },
+                    te: {
+                        "1": "ఆరోగ్యకరం",
+                        "3": "స్వల్ప హెచ్చరిక",
+                        "5": "చర్యలు అవసరం",
+                        "7": "తీవ్ర ప్రమాదం",
+                        "9": "ప్రమాదకరం"
+                    },
+                    ja: {
+                        "1": "状態: 健全",
+                        "3": "状態: 軽度注意",
+                        "5": "状態: 中程度対策",
+                        "7": "状態: 重度危険",
+                        "9": "状態: 致命的"
+                    }
+                };
+                const langMap = badgeMap[currentLang] || badgeMap.en;
+                return langMap[grade] || "Checked";
+            }
+        });
+    </script>
+</body>
+</html>
